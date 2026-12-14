@@ -1,0 +1,313 @@
+<div class="module-page">
+  <div class="module-header">
+    <div>
+      <h1 class="module-title">Puestos</h1>
+      <p class="module-subtitle">
+        Inventario de puestos y módulos, asignación a socios o agrupación y control de estado
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" class="btn btn-secondary" (click)="cargarPuestos()" [disabled]="loading()">
+        Actualizar
+      </button>
+      <button type="button" class="btn btn-primary" (click)="abrirNuevo()">
+        + Nuevo puesto
+      </button>
+    </div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="card stat-card">
+      <span class="stat-label">Total de puestos</span>
+      <span class="stat-value tabular-nums">{{ totalCount() }}</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-label">Asignados a socio</span>
+      <span class="stat-value tabular-nums stat-active">{{ sociosCount() }}</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-label">De la agrupación</span>
+      <span class="stat-value tabular-nums stat-muted">{{ asociacionCount() }}</span>
+    </div>
+  </div>
+
+  @if (feedbackMsg()) {
+    <div class="alert alert-success" role="status">
+      {{ feedbackMsg() }}
+    </div>
+  }
+
+  @if (errorMsg()) {
+    <div class="alert alert-error" role="alert">
+      {{ errorMsg() }}
+    </div>
+  }
+
+  <div class="card toolbar-card">
+    <div class="search-box">
+      <input
+        type="search"
+        class="form-control"
+        placeholder="Buscar por correlativo, módulo, socio o DNI..."
+        [value]="busqueda()"
+        (input)="onBusquedaInput($event)"
+      />
+    </div>
+
+    <div class="filters-group">
+      <div class="filter-pills" role="group" aria-label="Filtrar por tipo de propietario">
+        <button
+          type="button"
+          class="pill-btn"
+          [class.active]="filtroTipo() === 'TODOS'"
+          (click)="setFiltroTipo('TODOS')"
+        >
+          Todos los tipos
+        </button>
+        <button
+          type="button"
+          class="pill-btn"
+          [class.active]="filtroTipo() === 'SOCIO'"
+          (click)="setFiltroTipo('SOCIO')"
+        >
+          Socio
+        </button>
+        <button
+          type="button"
+          class="pill-btn"
+          [class.active]="filtroTipo() === 'ASOCIACION'"
+          (click)="setFiltroTipo('ASOCIACION')"
+        >
+          Asociación
+        </button>
+      </div>
+
+      <div class="filter-pills" role="group" aria-label="Filtrar por estado">
+        <button
+          type="button"
+          class="pill-btn"
+          [class.active]="filtroEstado() === 'TODOS'"
+          (click)="setFiltroEstado('TODOS')"
+        >
+          Todos
+        </button>
+        <button
+          type="button"
+          class="pill-btn"
+          [class.active]="filtroEstado() === 'ACTIVO'"
+          (click)="setFiltroEstado('ACTIVO')"
+        >
+          Activos
+        </button>
+        <button
+          type="button"
+          class="pill-btn"
+          [class.active]="filtroEstado() === 'INACTIVO'"
+          (click)="setFiltroEstado('INACTIVO')"
+        >
+          Inactivos
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead>
+      <tr>
+        <th>Correlativo</th>
+        <th>Módulo</th>
+        <th>Tipo</th>
+        <th>Responsable / Socio</th>
+        <th>Registro</th>
+        <th>Estado</th>
+        <th class="col-actions">Acciones</th>
+      </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          <tr>
+            <td colspan="7" class="empty-cell">Cargando puestos...</td>
+          </tr>
+        } @else if (puestosFiltrados().length === 0) {
+          <tr>
+            <td colspan="7" class="empty-cell">
+              No se encontraron puestos con los filtros actuales.
+            </td>
+          </tr>
+        } @else {
+          @for (puesto of puestosFiltrados(); track puesto.id) {
+            <tr>
+              <td class="tabular-nums font-semibold">{{ puesto.correlativo }}</td>
+              <td class="font-medium">{{ puesto.nombreModulo }}</td>
+              <td>
+                <span
+                  class="badge"
+                  [class.badge-info]="puesto.tipoPropietario === 'SOCIO'"
+                  [class.badge-neutral]="puesto.tipoPropietario === 'ASOCIACION'"
+                >
+                  {{ puesto.tipoPropietario === 'SOCIO' ? 'Socio' : 'Asociación' }}
+                </span>
+              </td>
+              <td>
+                @if (puesto.tipoPropietario === 'SOCIO' && puesto.socioNombresApellidos) {
+                  <div class="responsable-cell">
+                    <span class="font-medium">{{ puesto.socioNombresApellidos }}</span>
+                    @if (puesto.socioDocumento) {
+                      <span class="sub-meta tabular-nums">DNI: {{ puesto.socioDocumento }}</span>
+                    }
+                  </div>
+                } @else {
+                  <span class="text-muted">Administración de la Agrupación</span>
+                }
+              </td>
+              <td class="tabular-nums text-muted">
+                {{ puesto.fechaRegistro | date: 'dd/MM/yyyy' }}
+              </td>
+              <td>
+                <span
+                  class="badge"
+                  [class.badge-success]="puesto.estado === 'ACTIVO'"
+                  [class.badge-neutral]="puesto.estado === 'INACTIVO'"
+                >
+                  {{ puesto.estado === 'ACTIVO' ? 'Activo' : 'Inactivo' }}
+                </span>
+              </td>
+              <td class="col-actions">
+                <div class="row-actions">
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-xs"
+                    (click)="abrirEditar(puesto)"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-xs"
+                    [disabled]="togglingId() === puesto.id"
+                    (click)="alternarEstado(puesto)"
+                  >
+                    @if (togglingId() === puesto.id) {
+                      Guardando...
+                    } @else {
+                      {{ puesto.estado === 'ACTIVO' ? 'Desactivar' : 'Activar' }}
+                    }
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+@if (modalAbierto()) {
+  <div class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2>{{ puestoEditando() ? 'Editar puesto' : 'Registrar nuevo puesto' }}</h2>
+          <p>
+            {{
+              puestoEditando()
+                ? 'Actualiza los datos o la asignación del puesto'
+                : 'Define el correlativo, módulo y tipo de titularidad'
+            }}
+          </p>
+        </div>
+        <button type="button" class="close-btn" aria-label="Cerrar" (click)="cerrarModal()">
+          ✕
+        </button>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="guardarPuesto()" class="modal-form" novalidate>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="correlativo">Correlativo</label>
+            <input
+              id="correlativo"
+              type="text"
+              class="form-control tabular-nums"
+              formControlName="correlativo"
+              placeholder="Ej. MOD-004"
+            />
+            @if (form.controls.correlativo.touched && form.controls.correlativo.invalid) {
+              <span class="field-error">Ingresa el correlativo del puesto.</span>
+            }
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="estado">Estado</label>
+            <select id="estado" class="form-control" formControlName="estado">
+              <option value="ACTIVO">Activo</option>
+              <option value="INACTIVO">Inactivo</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="nombreModulo">Nombre del módulo</label>
+          <input
+            id="nombreModulo"
+            type="text"
+            class="form-control"
+            formControlName="nombreModulo"
+            placeholder="Ej. Módulo Central A-3"
+          />
+          @if (form.controls.nombreModulo.touched && form.controls.nombreModulo.invalid) {
+            <span class="field-error">Ingresa el nombre del módulo.</span>
+          }
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="tipoPropietario">Tipo de propietario</label>
+          <select id="tipoPropietario" class="form-control" formControlName="tipoPropietario">
+            <option value="SOCIO">Socio</option>
+            <option value="ASOCIACION">Asociación</option>
+          </select>
+        </div>
+
+        @if (form.controls.tipoPropietario.value === 'SOCIO') {
+          <div class="form-group">
+            <label class="form-label" for="socioId">Socio asignado</label>
+            <select id="socioId" class="form-control" formControlName="socioId">
+              <option [ngValue]="null">Selecciona un socio...</option>
+              @for (socio of sociosDisponibles(); track socio.id) {
+                <option [ngValue]="socio.id">
+                  {{ socio.nombresApellidos }} ({{ socio.documento }})
+                </option>
+              }
+            </select>
+            @if (form.controls.socioId.touched && form.controls.socioId.invalid) {
+              <span class="field-error">Debes seleccionar un socio para este puesto.</span>
+            }
+          </div>
+        }
+
+        @if (modalError()) {
+          <div class="alert alert-error" role="alert">
+            {{ modalError() }}
+          </div>
+        }
+
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="saving()"
+            (click)="cerrarModal()"
+          >
+            Cancelar
+          </button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">
+            {{ saving() ? 'Guardando...' : puestoEditando() ? 'Guardar cambios' : 'Registrar puesto' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

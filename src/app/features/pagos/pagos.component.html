@@ -1,0 +1,335 @@
+<div class="module-page">
+
+  <div class="module-header">
+    <div>
+      <h1 class="module-title">Caja y Pagos</h1>
+      <p class="module-subtitle">
+        Registro de cobros por ítem de deuda e historial de comprobantes emitidos
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" class="btn btn-secondary" (click)="cargarPagos()" [disabled]="loading()">
+        Actualizar
+      </button>
+      <button type="button" class="btn btn-primary" (click)="abrirNuevoPago()">
+        + Registrar pago
+      </button>
+    </div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="card stat-card">
+      <span class="stat-label">Pagos registrados</span>
+      <span class="stat-value tabular-nums">{{ totalPagosCount() }}</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-label">Ítems cobrados</span>
+      <span class="stat-value tabular-nums">{{ totalItemsCobrados() }}</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-label">Monto recaudado</span>
+      <span class="stat-value tabular-nums stat-active">
+        S/ {{ montoRecaudadoTotal() | number: '1.2-2' }}
+      </span>
+    </div>
+  </div>
+
+  @if (feedbackMsg()) {
+    <div class="alert alert-success" role="status">
+      {{ feedbackMsg() }}
+    </div>
+  }
+
+  @if (errorMsg()) {
+    <div class="alert alert-error" role="alert">
+      {{ errorMsg() }}
+    </div>
+  }
+
+  <div class="card toolbar-card">
+    <div class="search-box">
+      <input
+        type="search"
+        class="form-control"
+        placeholder="Buscar por #pago, cajero, puesto o concepto..."
+        [value]="busqueda()"
+        (input)="onBusquedaInput($event)"
+      />
+    </div>
+  </div>
+
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead>
+      <tr>
+        <th>Pago</th>
+        <th>Fecha y hora</th>
+        <th>Atendido por</th>
+        <th>Ítems</th>
+        <th class="col-amount">Monto total</th>
+        <th class="col-actions">Acciones</th>
+      </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          <tr>
+            <td colspan="6" class="empty-cell">Cargando historial de pagos...</td>
+          </tr>
+        } @else if (pagosFiltrados().length === 0) {
+          <tr>
+            <td colspan="6" class="empty-cell">
+              No se encontraron pagos registrados con el criterio actual.
+            </td>
+          </tr>
+        } @else {
+          @for (pago of pagosFiltrados(); track pago.id) {
+            <tr>
+              <td class="tabular-nums font-semibold">#{{ pago.id }}</td>
+              <td class="tabular-nums text-muted">
+                {{ pago.fechaPago | date: 'dd/MM/yyyy HH:mm' }}
+              </td>
+              <td>
+                <div class="cell-stack">
+                  <span class="font-medium">{{ pago.usuarioNombreCompleto || pago.usuarioUsername }}</span>
+                  <span class="sub-meta">&#64;{{ pago.usuarioUsername }}</span>
+                </div>
+              </td>
+              <td class="tabular-nums text-muted">
+                {{ pago.cantidadItemsPagados }}
+                {{ pago.cantidadItemsPagados === 1 ? 'ítem' : 'ítems' }}
+              </td>
+              <td class="col-amount tabular-nums font-semibold stat-active">
+                S/ {{ pago.montoTotal | number: '1.2-2' }}
+              </td>
+              <td class="col-actions">
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-xs"
+                  (click)="verDetalle(pago)"
+                >
+                  Ver detalle
+                </button>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+@if (pagoDetalle(); as det) {
+  <div class="modal-backdrop">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2>Detalle de pago #{{ det.id }}</h2>
+          <p>
+            Registrado el {{ det.fechaPago | date: 'dd/MM/yyyy HH:mm' }} por
+            {{ det.usuarioNombreCompleto || det.usuarioUsername }}
+          </p>
+        </div>
+        <button type="button" class="close-btn" aria-label="Cerrar" (click)="cerrarDetalle()">
+          ✕
+        </button>
+      </div>
+
+      <div class="detail-meta-grid">
+        <div class="detail-box">
+          <span class="meta-label">Ítems cobrados</span>
+          <span class="meta-val tabular-nums">{{ det.cantidadItemsPagados }}</span>
+        </div>
+        <div class="detail-box">
+          <span class="meta-label">Cajero / Usuario</span>
+          <span class="meta-val">{{ det.usuarioNombreCompleto || det.usuarioUsername }}</span>
+        </div>
+        <div class="detail-box">
+          <span class="meta-label">Monto pagado</span>
+          <span class="meta-val tabular-nums stat-active">
+            S/ {{ det.montoTotal | number: '1.2-2' }}
+          </span>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+          <tr>
+            <th>Puesto</th>
+            <th>Motivo de cobro</th>
+            <th>Deuda</th>
+            <th class="col-amount">Monto pagado</th>
+          </tr>
+          </thead>
+          <tbody>
+            @for (item of det.itemsPagados; track item.itemDeudaId) {
+              <tr>
+                <td class="tabular-nums font-semibold">{{ item.puestoCorrelativo }}</td>
+                <td class="font-medium">{{ item.motivoCobroNombre }}</td>
+                <td class="tabular-nums text-muted">#{{ item.deudaId }}</td>
+                <td class="col-amount tabular-nums font-semibold">
+                  S/ {{ item.montoPagado | number: '1.2-2' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" (click)="cerrarDetalle()">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (modalPagoAbierto()) {
+  <div class="modal-backdrop">
+    <div class="modal-card modal-xl">
+      <div class="modal-header">
+        <div>
+          <h2>Registrar pago</h2>
+          <p>Busca un puesto y marca los ítems de deuda pendientes que deseas cobrar</p>
+        </div>
+        <button type="button" class="close-btn" aria-label="Cerrar" (click)="cerrarNuevoPago()">
+          ✕
+        </button>
+      </div>
+
+      <div class="modal-form">
+        <div class="form-group">
+          <label class="form-label" for="puestoCobroBuscar">Puesto a cobrar</label>
+          <div class="autocomplete-box">
+            <input
+              id="puestoCobroBuscar"
+              type="text"
+              class="form-control autocomplete-input"
+              autocomplete="off"
+              placeholder="Escribe correlativo, módulo o socio (ej. MOD-001, Carlos)..."
+              [value]="busquedaPuestoCobro()"
+              (input)="onPuestoCobroInput($event)"
+              (focus)="onPuestoCobroFocus()"
+              (blur)="onPuestoCobroBlur()"
+            />
+
+            @if (busquedaPuestoCobro()) {
+              <button
+                type="button"
+                class="autocomplete-clear"
+                aria-label="Limpiar puesto"
+                (mousedown)="$event.preventDefault(); limpiarPuestoCobro()"
+              >
+                ✕
+              </button>
+            }
+
+            @if (dropdownPuestoAbierto()) {
+              <div class="autocomplete-menu" role="listbox">
+                @if (puestosSugeridos().length === 0) {
+                  <div class="autocomplete-empty">
+                    No hay puestos que coincidan con "{{ busquedaPuestoCobro() }}".
+                  </div>
+                } @else {
+                  @for (p of puestosSugeridos(); track p.id) {
+                    <button
+                      type="button"
+                      class="autocomplete-option"
+                      [class.selected]="puestoCobroId() === p.id"
+                      (mousedown)="$event.preventDefault(); seleccionarPuestoCobro(p)"
+                    >
+                      <span class="option-main tabular-nums">
+                        <strong>{{ p.correlativo }}</strong> · {{ p.nombreModulo }}
+                      </span>
+                      <span class="option-sub">
+                        {{ p.socioNombresApellidos || 'Asociación' }}
+                      </span>
+                    </button>
+                  }
+                }
+              </div>
+            }
+          </div>
+        </div>
+
+        @if (puestoCobroId() !== null) {
+          <div class="items-section">
+            <div class="items-header">
+              <span class="form-label">Ítems pendientes del puesto</span>
+              @if (itemsPendientesDisponibles().length > 0) {
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-xs"
+                  (click)="alternarTodosItems()"
+                >
+                  {{ todosSeleccionados() ? 'Deseleccionar todos' : 'Seleccionar todos' }}
+                </button>
+              }
+            </div>
+
+            @if (loadingDeudas()) {
+              <div class="empty-inline">Consultando deudas pendientes...</div>
+            } @else if (itemsPendientesDisponibles().length === 0) {
+              <div class="empty-inline">
+                Este puesto no tiene ítems de deuda pendientes de pago.
+              </div>
+            } @else {
+              <div class="cobro-items-list">
+                @for (item of itemsPendientesDisponibles(); track item.id) {
+                  <label class="cobro-item-row">
+                    <input
+                      type="checkbox"
+                      [checked]="itemsSeleccionadosIds().includes(item.id)"
+                      (change)="toggleItemPago(item.id)"
+                    />
+                    <div class="cobro-item-info">
+                      <span class="font-semibold">{{ item.motivoCobroNombre }}</span>
+                      <span class="sub-meta tabular-nums">
+                        Deuda #{{ item.deudaId }} · Emitida {{ item.fechaEmision | date: 'dd/MM/yyyy' }}
+                      </span>
+                    </div>
+                    <span class="cobro-item-monto tabular-nums font-semibold">
+                      S/ {{ item.monto | number: '1.2-2' }}
+                    </span>
+                  </label>
+                }
+              </div>
+            }
+
+            <div class="subtotal-bar tabular-nums">
+              <span>Total a cobrar ({{ itemsSeleccionadosIds().length }} ítems):</span>
+              <strong>S/ {{ montoACobrarSeleccionado() | number: '1.2-2' }}</strong>
+            </div>
+          </div>
+        }
+
+        @if (modalPagoError()) {
+          <div class="alert alert-error" role="alert">
+            {{ modalPagoError() }}
+          </div>
+        }
+
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="saving()"
+            (click)="cerrarNuevoPago()"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="saving() || itemsSeleccionadosIds().length === 0"
+            (click)="confirmarPago()"
+          >
+            {{ saving() ? 'Procesando...' : 'Confirmar pago' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}

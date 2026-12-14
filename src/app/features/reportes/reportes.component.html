@@ -1,0 +1,376 @@
+<div class="module-page">
+
+  <div class="module-header">
+    <div>
+      <h1 class="module-title">Reportes</h1>
+      <p class="module-subtitle">
+        Cierre de caja diario por motivo y estado consolidado de deudas por socio
+      </p>
+    </div>
+
+    <div class="tabs-bar" role="tablist" aria-label="Tipo de reporte">
+      <button
+        type="button"
+        role="tab"
+        class="tab-btn"
+        [class.active]="tabActiva() === 'CAJA_DIARIA'"
+        (click)="cambiarTab('CAJA_DIARIA')"
+      >
+        Caja diaria
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="tab-btn"
+        [class.active]="tabActiva() === 'DEUDAS_SOCIO'"
+        (click)="cambiarTab('DEUDAS_SOCIO')"
+      >
+        Deudas por socio
+      </button>
+    </div>
+  </div>
+
+
+  @if (tabActiva() === 'CAJA_DIARIA') {
+    <div class="card toolbar-card">
+      <div class="filters-row">
+        <div class="filter-inline">
+          <label class="form-label" for="fechaCajaInput">Fecha de consulta</label>
+          <input
+            id="fechaCajaInput"
+            type="date"
+            class="form-control date-input tabular-nums"
+            [value]="fechaCaja()"
+            (change)="onFechaChange($event)"
+          />
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="loadingCaja()"
+          (click)="consultarCajaDiaria()"
+        >
+          Actualizar
+        </button>
+      </div>
+    </div>
+
+    @if (errorCaja()) {
+      <div class="alert alert-error" role="alert">
+        {{ errorCaja() }}
+      </div>
+    }
+
+    @if (cajaData(); as caja) {
+      <div class="stats-grid">
+        <div class="card stat-card">
+          <span class="stat-label">Pagos del día</span>
+          <span class="stat-value tabular-nums">{{ caja.totalPagos }}</span>
+        </div>
+        <div class="card stat-card">
+          <span class="stat-label">Ítems cobrados</span>
+          <span class="stat-value tabular-nums">{{ caja.totalItemsCobrados }}</span>
+        </div>
+        <div class="card stat-card">
+          <span class="stat-label">Total recaudado</span>
+          <span class="stat-value tabular-nums stat-active">
+            S/ {{ caja.montoTotalRecaudado | number: '1.2-2' }}
+          </span>
+        </div>
+      </div>
+
+      <div class="report-split">
+
+        <div class="card section-card">
+          <div class="section-head">
+            <h2>Resumen por motivo de cobro</h2>
+            <span class="sub-meta tabular-nums">Fecha: {{ caja.fecha }}</span>
+          </div>
+
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+              <tr>
+                <th>Motivo</th>
+                <th class="col-amount">Ítems</th>
+                <th class="col-amount">Monto</th>
+              </tr>
+              </thead>
+              <tbody>
+                @if (loadingCaja()) {
+                  <tr>
+                    <td colspan="3" class="empty-cell">Consultando...</td>
+                  </tr>
+                } @else if (caja.resumenPorMotivo.length === 0) {
+                  <tr>
+                    <td colspan="3" class="empty-cell">Sin cobros registrados en esta fecha.</td>
+                  </tr>
+                } @else {
+                  @for (mot of caja.resumenPorMotivo; track mot.motivoCobroId) {
+                    <tr>
+                      <td class="font-medium">{{ mot.motivoCobroNombre }}</td>
+                      <td class="col-amount tabular-nums text-muted">{{ mot.cantidadItems }}</td>
+                      <td class="col-amount tabular-nums font-semibold stat-active">
+                        S/ {{ mot.montoTotal | number: '1.2-2' }}
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card section-card">
+          <div class="section-head">
+            <h2>Pagos registrados en la fecha</h2>
+            <span class="sub-meta tabular-nums">{{ caja.pagos.length }} comprobantes</span>
+          </div>
+
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+              <tr>
+                <th>Pago</th>
+                <th>Hora</th>
+                <th>Usuario</th>
+                <th>Puestos / Conceptos</th>
+                <th class="col-amount">Monto</th>
+              </tr>
+              </thead>
+              <tbody>
+                @if (loadingCaja()) {
+                  <tr>
+                    <td colspan="5" class="empty-cell">Consultando...</td>
+                  </tr>
+                } @else if (caja.pagos.length === 0) {
+                  <tr>
+                    <td colspan="5" class="empty-cell">No hay pagos en la fecha seleccionada.</td>
+                  </tr>
+                } @else {
+                  @for (p of caja.pagos; track p.id) {
+                    <tr>
+                      <td class="tabular-nums font-semibold">#{{ p.id }}</td>
+                      <td class="tabular-nums text-muted">
+                        {{ p.fechaPago | date: 'HH:mm' }}
+                      </td>
+                      <td>
+                        <span class="font-medium">{{ p.usuarioNombreCompleto || p.usuarioUsername }}</span>
+                      </td>
+                      <td>
+                        <div class="cell-stack">
+                          @for (item of p.itemsPagados; track item.itemDeudaId) {
+                            <span class="sub-meta tabular-nums">
+                              <strong>{{ item.puestoCorrelativo }}</strong> · {{ item.motivoCobroNombre }}
+                            </span>
+                          }
+                        </div>
+                      </td>
+                      <td class="col-amount tabular-nums font-semibold">
+                        S/ {{ p.montoTotal | number: '1.2-2' }}
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    }
+  }
+
+  @if (tabActiva() === 'DEUDAS_SOCIO') {
+    <div class="card toolbar-card">
+      <div class="filters-row">
+        <div class="filter-inline">
+          <label class="form-label" for="socioReporteSelect">Socio</label>
+          <select
+            id="socioReporteSelect"
+            class="form-control select-filter"
+            [value]="filtroSocioId() ?? ''"
+            (change)="onFiltroSocioChange($event)"
+          >
+            <option value="">Todos los socios</option>
+            @for (s of socios(); track s.id) {
+              <option [value]="s.id">{{ s.nombresApellidos }} ({{ s.documento }})</option>
+            }
+          </select>
+        </div>
+
+        @if (filtroSocioId() !== null) {
+          <button type="button" class="btn btn-secondary btn-xs" (click)="limpiarFiltroSocio()">
+            Limpiar
+          </button>
+        }
+
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="loadingSocios()"
+          (click)="consultarDeudasPorSocio()"
+        >
+          Actualizar
+        </button>
+      </div>
+    </div>
+
+    @if (errorSocios()) {
+      <div class="alert alert-error" role="alert">
+        {{ errorSocios() }}
+      </div>
+    }
+
+    <div class="stats-grid">
+      <div class="card stat-card">
+        <span class="stat-label">Total emitido</span>
+        <span class="stat-value tabular-nums">S/ {{ totalEmitidoSocios() | number: '1.2-2' }}</span>
+      </div>
+      <div class="card stat-card">
+        <span class="stat-label">Total pagado</span>
+        <span class="stat-value tabular-nums stat-active">
+          S/ {{ totalPagadoSocios() | number: '1.2-2' }}
+        </span>
+      </div>
+      <div class="card stat-card">
+        <span class="stat-label">Saldo pendiente</span>
+        <span class="stat-value tabular-nums stat-warning">
+          S/ {{ totalPendienteSocios() | number: '1.2-2' }}
+        </span>
+      </div>
+    </div>
+
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+        <tr>
+          <th>Socio</th>
+          <th>Documento</th>
+          <th class="col-amount">Deudas</th>
+          <th class="col-amount">Ítems pend.</th>
+          <th class="col-amount">Emitido</th>
+          <th class="col-amount">Pagado</th>
+          <th class="col-amount">Pendiente</th>
+          <th class="col-actions">Detalle</th>
+        </tr>
+        </thead>
+        <tbody>
+          @if (loadingSocios()) {
+            <tr>
+              <td colspan="8" class="empty-cell">Cargando resumen por socio...</td>
+            </tr>
+          } @else if (resumenSocios().length === 0) {
+            <tr>
+              <td colspan="8" class="empty-cell">No se encontraron registros para el filtro aplicado.</td>
+            </tr>
+          } @else {
+            @for (row of resumenSocios(); track row.socioId) {
+              <tr>
+                <td class="font-semibold">{{ row.nombresApellidos }}</td>
+                <td class="tabular-nums text-muted">{{ row.documento }}</td>
+                <td class="col-amount tabular-nums">{{ row.totalDeudas }}</td>
+                <td class="col-amount tabular-nums">
+                  @if (row.totalItemsPendientes > 0) {
+                    <span class="badge badge-warning">{{ row.totalItemsPendientes }}</span>
+                  } @else {
+                    <span class="text-muted">0</span>
+                  }
+                </td>
+                <td class="col-amount tabular-nums font-medium">
+                  S/ {{ row.montoTotalEmitido | number: '1.2-2' }}
+                </td>
+                <td class="col-amount tabular-nums stat-active font-medium">
+                  S/ {{ row.montoTotalPagado | number: '1.2-2' }}
+                </td>
+                <td class="col-amount tabular-nums font-semibold">
+                  S/ {{ row.montoTotalPendiente | number: '1.2-2' }}
+                </td>
+                <td class="col-actions">
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-xs"
+                    (click)="verDetalleSocio(row)"
+                  >
+                    Ver deudas
+                  </button>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+@if (socioDetalle(); as soc) {
+  <div class="modal-backdrop">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2>Estado de cuenta — {{ soc.nombresApellidos }}</h2>
+          <p class="tabular-nums">
+            Documento: {{ soc.documento }} · Saldo pendiente: S/ {{ soc.montoTotalPendiente | number: '1.2-2' }}
+          </p>
+        </div>
+        <button type="button" class="close-btn" aria-label="Cerrar" (click)="cerrarDetalleSocio()">
+          ✕
+        </button>
+      </div>
+
+      @if (soc.deudas.length === 0) {
+        <div class="empty-inline">Este socio no registra deudas.</div>
+      } @else {
+        <div class="deudas-socio-list">
+          @for (d of soc.deudas; track d.id) {
+            <div class="deuda-socio-box">
+              <div class="deuda-socio-top">
+                <div>
+                  <strong class="tabular-nums">Deuda #{{ d.id }}</strong>
+                  <span class="sub-meta tabular-nums">
+                    · Puesto {{ d.puestoCorrelativo }} ({{ d.puestoNombreModulo }}) ·
+                    {{ d.fechaEmision | date: 'dd/MM/yyyy HH:mm' }}
+                  </span>
+                </div>
+                <span
+                  class="badge"
+                  [class.badge-warning]="d.estado === 'PENDIENTE'"
+                  [class.badge-success]="d.estado === 'PAGADA'"
+                  [class.badge-danger]="d.estado === 'ANULADA'"
+                >
+                  {{ d.estado }}
+                </span>
+              </div>
+
+              <div class="deuda-socio-items">
+                @for (item of d.items; track item.id) {
+                  <div class="deuda-item-line">
+                    <span>
+                      {{ item.motivoCobroNombre }}
+                      <span class="badge" [class.badge-success]="item.estado === 'PAGADO'" [class.badge-warning]="item.estado === 'PENDIENTE'">
+                        {{ item.estado }}
+                      </span>
+                    </span>
+                    <strong class="tabular-nums">S/ {{ item.monto | number: '1.2-2' }}</strong>
+                  </div>
+                }
+              </div>
+
+              <div class="deuda-socio-foot tabular-nums">
+                <span>Total: S/ {{ d.montoTotal | number: '1.2-2' }}</span>
+                <strong>Pendiente: S/ {{ d.montoPendiente | number: '1.2-2' }}</strong>
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" (click)="cerrarDetalleSocio()">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+}

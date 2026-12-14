@@ -1,0 +1,247 @@
+<div class="module-page">
+
+  <div class="module-header">
+    <div>
+      <h1 class="module-title">Socios</h1>
+      <p class="module-subtitle">
+        Padrón de asociados registrados y control de estado operativo
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" class="btn btn-secondary" (click)="cargarSocios()" [disabled]="loading()">
+        Actualizar
+      </button>
+      <button type="button" class="btn btn-primary" (click)="abrirNuevo()">
+        + Nuevo socio
+      </button>
+    </div>
+  </div>
+
+
+  <div class="stats-grid">
+    <div class="card stat-card">
+      <span class="stat-label">Total registrados</span>
+      <span class="stat-value tabular-nums">{{ totalCount() }}</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-label">Activos</span>
+      <span class="stat-value tabular-nums stat-active">{{ activosCount() }}</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-label">Inactivos</span>
+      <span class="stat-value tabular-nums stat-inactive">{{ inactivosCount() }}</span>
+    </div>
+  </div>
+
+
+  @if (feedbackMsg()) {
+    <div class="alert alert-success" role="status">
+      {{ feedbackMsg() }}
+    </div>
+  }
+
+  @if (errorMsg()) {
+    <div class="alert alert-error" role="alert">
+      {{ errorMsg() }}
+    </div>
+  }
+
+
+  <div class="card toolbar-card">
+    <div class="search-box">
+      <input
+        type="search"
+        class="form-control"
+        placeholder="Buscar por documento, nombres y apellidos o teléfono..."
+        [value]="busqueda()"
+        (input)="onBusquedaInput($event)"
+      />
+    </div>
+
+    <div class="filter-pills" role="group" aria-label="Filtrar por estado">
+      <button
+        type="button"
+        class="pill-btn"
+        [class.active]="filtroEstado() === 'TODOS'"
+        (click)="setFiltroEstado('TODOS')"
+      >
+        Todos
+      </button>
+      <button
+        type="button"
+        class="pill-btn"
+        [class.active]="filtroEstado() === 'ACTIVO'"
+        (click)="setFiltroEstado('ACTIVO')"
+      >
+        Activos
+      </button>
+      <button
+        type="button"
+        class="pill-btn"
+        [class.active]="filtroEstado() === 'INACTIVO'"
+        (click)="setFiltroEstado('INACTIVO')"
+      >
+        Inactivos
+      </button>
+    </div>
+  </div>
+
+
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead>
+      <tr>
+        <th>Documento</th>
+        <th>Nombres y apellidos</th>
+        <th>Teléfono</th>
+        <th>Registro</th>
+        <th>Estado</th>
+        <th class="col-actions">Acciones</th>
+      </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          <tr>
+            <td colspan="6" class="empty-cell">Cargando padrón de socios...</td>
+          </tr>
+        } @else if (sociosFiltrados().length === 0) {
+          <tr>
+            <td colspan="6" class="empty-cell">
+              No se encontraron socios con los filtros actuales.
+            </td>
+          </tr>
+        } @else {
+          @for (socio of sociosFiltrados(); track socio.id) {
+            <tr>
+              <td class="tabular-nums font-medium">{{ socio.documento }}</td>
+              <td class="font-medium">{{ socio.nombresApellidos }}</td>
+              <td class="tabular-nums text-muted">{{ socio.telefono || '—' }}</td>
+              <td class="tabular-nums text-muted">
+                {{ socio.fechaRegistro | date: 'dd/MM/yyyy' }}
+              </td>
+              <td>
+                <span
+                  class="badge"
+                  [class.badge-success]="socio.estado === 'ACTIVO'"
+                  [class.badge-neutral]="socio.estado === 'INACTIVO'"
+                >
+                  {{ socio.estado === 'ACTIVO' ? 'Activo' : 'Inactivo' }}
+                </span>
+              </td>
+              <td class="col-actions">
+                <div class="row-actions">
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-xs"
+                    (click)="abrirEditar(socio)"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-xs"
+                    [disabled]="togglingId() === socio.id"
+                    (click)="alternarEstado(socio)"
+                  >
+                    @if (togglingId() === socio.id) {
+                      Guardando...
+                    } @else {
+                      {{ socio.estado === 'ACTIVO' ? 'Desactivar' : 'Activar' }}
+                    }
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+@if (modalAbierto()) {
+  <div class="modal-backdrop">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h2>{{ socioEditando() ? 'Editar socio' : 'Registrar nuevo socio' }}</h2>
+          <p>
+            {{
+              socioEditando()
+                ? 'Actualiza los datos del asociado seleccionado'
+                : 'Completa la información básica del socio'
+            }}
+          </p>
+        </div>
+        <button type="button" class="close-btn" aria-label="Cerrar" (click)="cerrarModal()">
+          ✕
+        </button>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="guardarSocio()" class="modal-form" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="documento">Documento (DNI / RUC)</label>
+          <input
+            id="documento"
+            type="text"
+            class="form-control tabular-nums"
+            formControlName="documento"
+            placeholder="Ej. 74859632"
+          />
+          @if (form.controls.documento.touched && form.controls.documento.invalid) {
+            <span class="field-error">Ingresa un documento válido (mínimo 6 caracteres).</span>
+          }
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="nombresApellidos">Nombres y apellidos</label>
+          <input
+            id="nombresApellidos"
+            type="text"
+            class="form-control"
+            formControlName="nombresApellidos"
+            placeholder="Ej. Carlos Mendoza Quispe"
+          />
+          @if (form.controls.nombresApellidos.touched && form.controls.nombresApellidos.invalid) {
+            <span class="field-error">Ingresa los nombres y apellidos completos.</span>
+          }
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="telefono">Teléfono</label>
+          <input
+            id="telefono"
+            type="text"
+            class="form-control tabular-nums"
+            formControlName="telefono"
+            placeholder="Ej. 912345678"
+          />
+          @if (form.controls.telefono.touched && form.controls.telefono.invalid) {
+            <span class="field-error">Ingresa un número de teléfono válido.</span>
+          }
+        </div>
+
+        @if (modalError()) {
+          <div class="alert alert-error" role="alert">
+            {{ modalError() }}
+          </div>
+        }
+
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="saving()"
+            (click)="cerrarModal()"
+          >
+            Cancelar
+          </button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">
+            {{ saving() ? 'Guardando...' : socioEditando() ? 'Guardar cambios' : 'Registrar socio' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

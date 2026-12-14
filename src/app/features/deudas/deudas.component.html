@@ -1,0 +1,609 @@
+<div class="module-page">
+
+  <div class="module-header">
+    <div>
+      <h1 class="module-title">Deudas</h1>
+      <p class="module-subtitle">
+        Emisión individual y masiva de deudas por puesto y seguimiento de saldos
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" class="btn btn-secondary" (click)="cargarDeudas()" [disabled]="loading()">
+        Actualizar
+      </button>
+      @if (authService.isAdmin()) {
+        <button type="button" class="btn btn-secondary" (click)="abrirCargaMasiva()">
+          Carga masiva
+        </button>
+        <button type="button" class="btn btn-primary" (click)="abrirNuevaDeuda()">
+          + Nueva deuda
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="card stat-card">
+      <span class="stat-label">Deudas listadas</span>
+      <span class="stat-value tabular-nums">{{ totalDeudasCount() }}</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-label">Deudas pendientes</span>
+      <span class="stat-value tabular-nums stat-warning">{{ pendientesCount() }}</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-label">Saldo pendiente total</span>
+      <span class="stat-value tabular-nums stat-active">
+        S/ {{ montoPendienteTotal() | number: '1.2-2' }}
+      </span>
+    </div>
+  </div>
+
+  @if (resumenMasivo(); as res) {
+    <div class="card summary-banner">
+      <div>
+        <div class="summary-title">Carga masiva completada</div>
+        <div class="summary-text tabular-nums">
+          Se generaron <strong>{{ res.totalDeudasGeneradas }}</strong> deudas y
+          <strong>{{ res.totalItemsGenerados }}</strong> ítems por un total de
+          <strong>S/ {{ res.montoTotalGenerado | number: '1.2-2' }}</strong>.
+        </div>
+      </div>
+      <button type="button" class="btn btn-secondary btn-xs" (click)="resumenMasivo.set(null)">
+        Ocultar
+      </button>
+    </div>
+  }
+
+  @if (feedbackMsg()) {
+    <div class="alert alert-success" role="status">
+      {{ feedbackMsg() }}
+    </div>
+  }
+
+  @if (errorMsg()) {
+    <div class="alert alert-error" role="alert">
+      {{ errorMsg() }}
+    </div>
+  }
+
+  <div class="card toolbar-card">
+    <div class="filters-row">
+      <div class="search-box">
+        <input
+          type="search"
+          class="form-control"
+          placeholder="Buscar por #ID, puesto, módulo, socio o concepto..."
+          [value]="busqueda()"
+          (input)="onBusquedaInput($event)"
+        />
+      </div>
+
+      <select
+        class="form-control select-filter"
+        aria-label="Filtrar por puesto"
+        [value]="filtroPuestoId() ?? ''"
+        (change)="onFiltroPuestoChange($event)"
+      >
+        <option value="">Todos los puestos</option>
+        @for (p of puestos(); track p.id) {
+          <option [value]="p.id">{{ p.correlativo }} — {{ p.nombreModulo }}</option>
+        }
+      </select>
+
+      <select
+        class="form-control select-filter"
+        aria-label="Filtrar por socio"
+        [value]="filtroSocioId() ?? ''"
+        (change)="onFiltroSocioChange($event)"
+      >
+        <option value="">Todos los socios</option>
+        @for (s of socios(); track s.id) {
+          <option [value]="s.id">{{ s.nombresApellidos }}</option>
+        }
+      </select>
+
+      @if (filtroEstado() !== 'TODOS' || filtroPuestoId() !== null || filtroSocioId() !== null || busqueda()) {
+        <button type="button" class="btn btn-secondary btn-xs" (click)="limpiarFiltros()">
+          Limpiar
+        </button>
+      }
+    </div>
+
+    <div class="filter-pills" role="group" aria-label="Filtrar por estado de deuda">
+      <button
+        type="button"
+        class="pill-btn"
+        [class.active]="filtroEstado() === 'TODOS'"
+        (click)="setFiltroEstado('TODOS')"
+      >
+        Todas
+      </button>
+      <button
+        type="button"
+        class="pill-btn"
+        [class.active]="filtroEstado() === 'PENDIENTE'"
+        (click)="setFiltroEstado('PENDIENTE')"
+      >
+        Pendientes
+      </button>
+      <button
+        type="button"
+        class="pill-btn"
+        [class.active]="filtroEstado() === 'PAGADA'"
+        (click)="setFiltroEstado('PAGADA')"
+      >
+        Pagadas
+      </button>
+      <button
+        type="button"
+        class="pill-btn"
+        [class.active]="filtroEstado() === 'ANULADA'"
+        (click)="setFiltroEstado('ANULADA')"
+      >
+        Anuladas
+      </button>
+    </div>
+  </div>
+
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead>
+      <tr>
+        <th>Deuda</th>
+        <th>Puesto</th>
+        <th>Responsable</th>
+        <th>Emisión</th>
+        <th>Conceptos</th>
+        <th class="col-amount">Total</th>
+        <th class="col-amount">Pendiente</th>
+        <th>Estado</th>
+        <th class="col-actions">Acciones</th>
+      </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          <tr>
+            <td colspan="9" class="empty-cell">Cargando deudas...</td>
+          </tr>
+        } @else if (deudasFiltradas().length === 0) {
+          <tr>
+            <td colspan="9" class="empty-cell">
+              No se encontraron deudas con los filtros seleccionados.
+            </td>
+          </tr>
+        } @else {
+          @for (deuda of deudasFiltradas(); track deuda.id) {
+            <tr>
+              <td class="tabular-nums font-semibold">#{{ deuda.id }}</td>
+              <td>
+                <div class="cell-stack">
+                  <span class="font-semibold tabular-nums">{{ deuda.puestoCorrelativo }}</span>
+                  <span class="sub-meta">{{ deuda.puestoNombreModulo }}</span>
+                </div>
+              </td>
+              <td>
+                @if (deuda.socioNombresApellidos) {
+                  <span class="font-medium">{{ deuda.socioNombresApellidos }}</span>
+                } @else {
+                  <span class="text-muted">Asociación</span>
+                }
+              </td>
+              <td class="tabular-nums text-muted">
+                {{ deuda.fechaEmision | date: 'dd/MM/yyyy HH:mm' }}
+              </td>
+              <td class="tabular-nums text-muted">
+                {{ deuda.items.length }} {{ deuda.items.length === 1 ? 'ítem' : 'ítems' }}
+              </td>
+              <td class="col-amount tabular-nums font-medium">
+                S/ {{ deuda.montoTotal | number: '1.2-2' }}
+              </td>
+              <td class="col-amount tabular-nums font-semibold">
+                S/ {{ deuda.montoPendiente | number: '1.2-2' }}
+              </td>
+              <td>
+                <span
+                  class="badge"
+                  [class.badge-warning]="deuda.estado === 'PENDIENTE'"
+                  [class.badge-success]="deuda.estado === 'PAGADA'"
+                  [class.badge-danger]="deuda.estado === 'ANULADA'"
+                >
+                  {{ deuda.estado }}
+                </span>
+              </td>
+              <td class="col-actions">
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-xs"
+                  (click)="verDetalle(deuda)"
+                >
+                  Ver ítems
+                </button>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+@if (deudaDetalle(); as det) {
+  <div class="modal-backdrop">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2>Detalle de deuda #{{ det.id }}</h2>
+          <p>
+            Puesto {{ det.puestoCorrelativo }} ({{ det.puestoNombreModulo }}) ·
+            {{ det.socioNombresApellidos || 'Asociación' }}
+          </p>
+        </div>
+        <button type="button" class="close-btn" aria-label="Cerrar" (click)="cerrarDetalle()">
+          ✕
+        </button>
+      </div>
+
+      <div class="detail-meta-grid">
+        <div class="detail-box">
+          <span class="meta-label">Estado</span>
+          <span
+            class="badge"
+            [class.badge-warning]="det.estado === 'PENDIENTE'"
+            [class.badge-success]="det.estado === 'PAGADA'"
+            [class.badge-danger]="det.estado === 'ANULADA'"
+          >
+            {{ det.estado }}
+          </span>
+        </div>
+        <div class="detail-box">
+          <span class="meta-label">Monto total</span>
+          <span class="meta-val tabular-nums">S/ {{ det.montoTotal | number: '1.2-2' }}</span>
+        </div>
+        <div class="detail-box">
+          <span class="meta-label">Saldo pendiente</span>
+          <span class="meta-val tabular-nums">S/ {{ det.montoPendiente | number: '1.2-2' }}</span>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+          <tr>
+            <th>Motivo de cobro</th>
+            <th>Estado ítem</th>
+            <th class="col-amount">Monto</th>
+          </tr>
+          </thead>
+          <tbody>
+            @for (item of det.items; track item.id) {
+              <tr>
+                <td class="font-medium">{{ item.motivoCobroNombre }}</td>
+                <td>
+                  <span
+                    class="badge"
+                    [class.badge-success]="item.estado === 'PAGADO'"
+                    [class.badge-warning]="item.estado === 'PENDIENTE'"
+                  >
+                    {{ item.estado }}
+                  </span>
+                </td>
+                <td class="col-amount tabular-nums font-semibold">
+                  S/ {{ item.monto | number: '1.2-2' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" (click)="cerrarDetalle()">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (modalIndividualAbierto()) {
+  <div class="modal-backdrop">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2>Registrar nueva deuda</h2>
+          <p>Busca y selecciona el puesto y agrega uno o más conceptos de cobro</p>
+        </div>
+        <button type="button" class="close-btn" aria-label="Cerrar" (click)="cerrarNuevaDeuda()">
+          ✕
+        </button>
+      </div>
+
+      <form
+        [formGroup]="formIndividual"
+        (ngSubmit)="guardarDeudaIndividual()"
+        class="modal-form"
+        novalidate
+      >
+        <div class="form-group">
+          <label class="form-label" for="puestoBuscar">Puesto</label>
+          <div class="autocomplete-box">
+            <input
+              id="puestoBuscar"
+              type="text"
+              class="form-control autocomplete-input"
+              autocomplete="off"
+              placeholder="Escribe correlativo, módulo o socio (ej. MOD-002, Carlos)..."
+              [value]="busquedaPuesto()"
+              (input)="onPuestoInput($event)"
+              (focus)="onPuestoFocus()"
+              (blur)="onPuestoBlur()"
+            />
+
+            @if (busquedaPuesto()) {
+              <button
+                type="button"
+                class="autocomplete-clear"
+                aria-label="Limpiar puesto"
+                (mousedown)="$event.preventDefault(); limpiarPuestoSeleccionado()"
+              >
+                ✕
+              </button>
+            }
+
+            @if (dropdownPuestoAbierto()) {
+              <div class="autocomplete-menu" role="listbox">
+                @if (puestosSugeridos().length === 0) {
+                  <div class="autocomplete-empty">
+                    No hay puestos que coincidan con "{{ busquedaPuesto() }}".
+                  </div>
+                } @else {
+                  @for (p of puestosSugeridos(); track p.id) {
+                    <button
+                      type="button"
+                      class="autocomplete-option"
+                      [class.selected]="formIndividual.controls.puestoId.value === p.id"
+                      (mousedown)="$event.preventDefault(); seleccionarPuesto(p)"
+                    >
+                      <span class="option-main tabular-nums">
+                        <strong>{{ p.correlativo }}</strong> · {{ p.nombreModulo }}
+                      </span>
+                      <span class="option-sub">
+                        {{ p.socioNombresApellidos || 'Asociación' }}
+                      </span>
+                    </button>
+                  }
+                }
+              </div>
+            }
+          </div>
+
+          @if (formIndividual.controls.puestoId.touched && formIndividual.controls.puestoId.invalid) {
+            <span class="field-error">Selecciona un puesto válido de la lista sugerida.</span>
+          }
+        </div>
+
+        <div class="items-section">
+          <div class="items-header">
+            <span class="form-label">Ítems de cobro</span>
+            <button
+              type="button"
+              class="btn btn-secondary btn-xs"
+              (click)="agregarItem(itemsIndividualArray)"
+            >
+              + Agregar ítem
+            </button>
+          </div>
+
+          <div formArrayName="items" class="items-list">
+            @for (ctrl of itemsIndividualArray.controls; track $index; let i = $index) {
+              <div [formGroupName]="i" class="item-row">
+                <div class="form-group item-motivo">
+                  <select
+                    class="form-control"
+                    formControlName="motivoCobroId"
+                    (change)="onMotivoSeleccionado(itemsIndividualArray, i)"
+                  >
+                    <option [ngValue]="null">Motivo de cobro...</option>
+                    @for (m of motivosActivos(); track m.id) {
+                      <option [ngValue]="m.id">
+                        {{ m.nombre }} (Sug. S/ {{ m.montoSugerido | number: '1.2-2' }})
+                      </option>
+                    }
+                  </select>
+                </div>
+
+                <div class="form-group item-monto">
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    class="form-control tabular-nums"
+                    formControlName="monto"
+                    placeholder="Monto S/"
+                  />
+                </div>
+
+                @if (itemsIndividualArray.length > 1) {
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-xs"
+                    aria-label="Quitar ítem"
+                    (click)="quitarItem(itemsIndividualArray, i)"
+                  >
+                    ✕
+                  </button>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="subtotal-bar tabular-nums">
+            <span>Total calculado:</span>
+            <strong>S/ {{ calcularSubtotal(itemsIndividualArray) | number: '1.2-2' }}</strong>
+          </div>
+        </div>
+
+        @if (modalIndividualError()) {
+          <div class="alert alert-error" role="alert">
+            {{ modalIndividualError() }}
+          </div>
+        }
+
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="saving()"
+            (click)="cerrarNuevaDeuda()"
+          >
+            Cancelar
+          </button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">
+            {{ saving() ? 'Registrando...' : 'Registrar deuda' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (modalMasivaAbierto()) {
+  <div class="modal-backdrop">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2>Generación masiva de deudas</h2>
+          <p>Filtra por tipo o selecciona puestos específicos y define los ítems a emitir</p>
+        </div>
+        <button type="button" class="close-btn" aria-label="Cerrar" (click)="cerrarCargaMasiva()">
+          ✕
+        </button>
+      </div>
+
+      <form
+        [formGroup]="formMasiva"
+        (ngSubmit)="guardarCargaMasiva()"
+        class="modal-form"
+        novalidate
+      >
+        <div class="form-group">
+          <label class="form-label" for="tipoPropietarioMasiva">
+            Tipo de propietario (opcional)
+          </label>
+          <select
+            id="tipoPropietarioMasiva"
+            class="form-control"
+            formControlName="tipoPropietario"
+            (change)="onTipoPropietarioMasivaChange($event)"
+          >
+            <option value="">Todos los tipos (Socio y Asociación)</option>
+            <option value="SOCIO">Solo puestos de Socio</option>
+            <option value="ASOCIACION">Solo puestos de Asociación</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <span class="form-label">
+            Puestos objetivo (opcional — si no marcas ninguno, aplica al criterio general)
+          </span>
+          <div class="puestos-checklist">
+            @for (p of puestosElegiblesMasiva(); track p.id) {
+              <label class="check-chip">
+                <input
+                  type="checkbox"
+                  [checked]="puestosSeleccionadosMasiva().includes(p.id)"
+                  (change)="togglePuestoMasiva(p.id)"
+                />
+                <span class="tabular-nums font-medium">{{ p.correlativo }}</span>
+                <span class="sub-meta">{{ p.nombreModulo }}</span>
+              </label>
+            }
+          </div>
+        </div>
+
+        <div class="items-section">
+          <div class="items-header">
+            <span class="form-label">Ítems de cobro a generar</span>
+            <button
+              type="button"
+              class="btn btn-secondary btn-xs"
+              (click)="agregarItem(itemsMasivaArray)"
+            >
+              + Agregar ítem
+            </button>
+          </div>
+
+          <div formArrayName="items" class="items-list">
+            @for (ctrl of itemsMasivaArray.controls; track $index; let i = $index) {
+              <div [formGroupName]="i" class="item-row">
+                <div class="form-group item-motivo">
+                  <select
+                    class="form-control"
+                    formControlName="motivoCobroId"
+                    (change)="onMotivoSeleccionado(itemsMasivaArray, i)"
+                  >
+                    <option [ngValue]="null">Motivo de cobro...</option>
+                    @for (m of motivosActivos(); track m.id) {
+                      <option [ngValue]="m.id">
+                        {{ m.nombre }} (Sug. S/ {{ m.montoSugerido | number: '1.2-2' }})
+                      </option>
+                    }
+                  </select>
+                </div>
+
+                <div class="form-group item-monto">
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    class="form-control tabular-nums"
+                    formControlName="monto"
+                    placeholder="Monto S/"
+                  />
+                </div>
+
+                @if (itemsMasivaArray.length > 1) {
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-xs"
+                    aria-label="Quitar ítem"
+                    (click)="quitarItem(itemsMasivaArray, i)"
+                  >
+                    ✕
+                  </button>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="subtotal-bar tabular-nums">
+            <span>Monto por deuda generada:</span>
+            <strong>S/ {{ calcularSubtotal(itemsMasivaArray) | number: '1.2-2' }}</strong>
+          </div>
+        </div>
+
+        @if (modalMasivaError()) {
+          <div class="alert alert-error" role="alert">
+            {{ modalMasivaError() }}
+          </div>
+        }
+
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="saving()"
+            (click)="cerrarCargaMasiva()"
+          >
+            Cancelar
+          </button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">
+            {{ saving() ? 'Generando...' : 'Generar deudas' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

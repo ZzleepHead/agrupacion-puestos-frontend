@@ -1,0 +1,266 @@
+<div class="module-page">
+
+  <div class="module-header">
+    <div>
+      <h1 class="module-title">Resumen General</h1>
+      <p class="module-subtitle tabular-nums">
+        Panorama operativo y financiero del día · {{ fechaHoy() }}
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" class="btn btn-secondary" (click)="cargarResumen()" [disabled]="loading()">
+        Actualizar
+      </button>
+      @if (authService.isAdmin()) {
+        <a routerLink="/deudas" class="btn btn-secondary">
+          Gestionar deudas
+        </a>
+      }
+      <a routerLink="/pagos" class="btn btn-primary">
+        + Registrar pago
+      </a>
+    </div>
+  </div>
+
+  @if (errorMsg()) {
+    <div class="alert alert-error" role="alert">
+      {{ errorMsg() }}
+    </div>
+  }
+
+  <div class="kpi-grid">
+    <div class="card kpi-card kpi-highlight">
+      <span class="kpi-label">Recaudado hoy</span>
+      <span class="kpi-value tabular-nums stat-active">
+        S/ {{ recaudadoHoy() | number: '1.2-2' }}
+      </span>
+      <span class="kpi-meta tabular-nums">
+        {{ pagosHoyCount() }} {{ pagosHoyCount() === 1 ? 'pago' : 'pagos' }} ·
+        {{ itemsCobradosHoyCount() }} {{ itemsCobradosHoyCount() === 1 ? 'ítem' : 'ítems' }}
+      </span>
+    </div>
+
+    <div class="card kpi-card">
+      <span class="kpi-label">Saldo pendiente total</span>
+      <span class="kpi-value tabular-nums stat-warning">
+        S/ {{ saldoPendienteTotal() | number: '1.2-2' }}
+      </span>
+      <span class="kpi-meta tabular-nums">
+        En {{ deudasPendientesCount() }} {{ deudasPendientesCount() === 1 ? 'deuda pendiente' : 'deudas pendientes' }}
+      </span>
+    </div>
+
+    <div class="card kpi-card">
+      <span class="kpi-label">Deudas por cobrar</span>
+      <span class="kpi-value tabular-nums">{{ deudasPendientesCount() }}</span>
+      <span class="kpi-meta">
+        <a routerLink="/deudas" class="inline-link">Ver listado de deudas →</a>
+      </span>
+    </div>
+
+    <div class="card kpi-card">
+      <span class="kpi-label">Puestos activos</span>
+      <span class="kpi-value tabular-nums">
+        {{ puestosActivosCount() }}<span class="kpi-denom">/{{ puestosTotalCount() }}</span>
+      </span>
+      <span class="kpi-meta">
+        @if (authService.isAdmin()) {
+          <a routerLink="/puestos" class="inline-link">Administrar puestos →</a>
+        } @else {
+          Módulos habilitados
+        }
+      </span>
+    </div>
+  </div>
+
+  <div class="dashboard-grid">
+    <div class="card section-card">
+      <div class="section-head">
+        <div>
+          <h2>Ingresos de hoy por motivo</h2>
+          <p class="sub-meta">Distribución de cobros realizados en la fecha</p>
+        </div>
+        <a routerLink="/reportes" class="btn btn-secondary btn-xs">Ver caja diaria</a>
+      </div>
+
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+          <tr>
+            <th>Concepto</th>
+            <th class="col-amount">Ítems</th>
+            <th class="col-amount">Recaudado</th>
+          </tr>
+          </thead>
+          <tbody>
+            @if (loading()) {
+              <tr>
+                <td colspan="3" class="empty-cell">Cargando ingresos...</td>
+              </tr>
+            } @else if (resumenMotivosHoy().length === 0) {
+              <tr>
+                <td colspan="3" class="empty-cell">Aún no hay cobros registrados hoy.</td>
+              </tr>
+            } @else {
+              @for (m of resumenMotivosHoy(); track m.motivoCobroId) {
+                <tr>
+                  <td class="font-medium">{{ m.motivoCobroNombre }}</td>
+                  <td class="col-amount tabular-nums text-muted">{{ m.cantidadItems }}</td>
+                  <td class="col-amount tabular-nums font-semibold stat-active">
+                    S/ {{ m.montoTotal | number: '1.2-2' }}
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card section-card">
+      <div class="section-head">
+        <div>
+          <h2>Últimos pagos de hoy</h2>
+          <p class="sub-meta">Comprobantes más recientes emitidos en caja</p>
+        </div>
+        <a routerLink="/pagos" class="btn btn-secondary btn-xs">Ir a pagos</a>
+      </div>
+
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+          <tr>
+            <th>Pago</th>
+            <th>Hora</th>
+            <th>Cajero</th>
+            <th class="col-amount">Monto</th>
+          </tr>
+          </thead>
+          <tbody>
+            @if (loading()) {
+              <tr>
+                <td colspan="4" class="empty-cell">Cargando pagos...</td>
+              </tr>
+            } @else if (ultimosPagosHoy().length === 0) {
+              <tr>
+                <td colspan="4" class="empty-cell">No se registran pagos en la jornada actual.</td>
+              </tr>
+            } @else {
+              @for (p of ultimosPagosHoy(); track p.id) {
+                <tr>
+                  <td class="tabular-nums font-semibold">#{{ p.id }}</td>
+                  <td class="tabular-nums text-muted">{{ p.fechaPago | date: 'HH:mm' }}</td>
+                  <td class="font-medium">{{ p.usuarioNombreCompleto || p.usuarioUsername }}</td>
+                  <td class="col-amount tabular-nums font-semibold">
+                    S/ {{ p.montoTotal | number: '1.2-2' }}
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="dashboard-grid">
+    <div class="card section-card">
+      <div class="section-head">
+        <div>
+          <h2>Deudas pendientes recientes</h2>
+          <p class="sub-meta">Puestos con obligaciones activas por cobrar</p>
+        </div>
+        <a routerLink="/deudas" class="btn btn-secondary btn-xs">Ver todas</a>
+      </div>
+
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+          <tr>
+            <th>Puesto</th>
+            <th>Responsable</th>
+            <th class="col-amount">Pendiente</th>
+          </tr>
+          </thead>
+          <tbody>
+            @if (loading()) {
+              <tr>
+                <td colspan="3" class="empty-cell">Cargando deudas...</td>
+              </tr>
+            } @else if (deudasRecientesPendientes().length === 0) {
+              <tr>
+                <td colspan="3" class="empty-cell">No hay deudas pendientes de cobro.</td>
+              </tr>
+            } @else {
+              @for (d of deudasRecientesPendientes(); track d.id) {
+                <tr>
+                  <td>
+                    <div class="cell-stack">
+                      <span class="font-semibold tabular-nums">{{ d.puestoCorrelativo }}</span>
+                      <span class="sub-meta">{{ d.puestoNombreModulo }}</span>
+                    </div>
+                  </td>
+                  <td>{{ d.socioNombresApellidos || 'Asociación' }}</td>
+                  <td class="col-amount tabular-nums font-semibold stat-warning">
+                    S/ {{ d.montoPendiente | number: '1.2-2' }}
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card section-card">
+      <div class="section-head">
+        <div>
+          <h2>Socios con mayor saldo pendiente</h2>
+          <p class="sub-meta">Cuentas por cobrar consolidadas por titular</p>
+        </div>
+        <a routerLink="/reportes" class="btn btn-secondary btn-xs">Ver reporte</a>
+      </div>
+
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+          <tr>
+            <th>Socio</th>
+            <th class="col-amount">Ítems pend.</th>
+            <th class="col-amount">Saldo</th>
+          </tr>
+          </thead>
+          <tbody>
+            @if (loading()) {
+              <tr>
+                <td colspan="3" class="empty-cell">Cargando saldos...</td>
+              </tr>
+            } @else if (sociosConSaldoPendiente().length === 0) {
+              <tr>
+                <td colspan="3" class="empty-cell">Todos los socios están al día.</td>
+              </tr>
+            } @else {
+              @for (s of sociosConSaldoPendiente(); track s.socioId) {
+                <tr>
+                  <td>
+                    <div class="cell-stack">
+                      <span class="font-medium">{{ s.nombresApellidos }}</span>
+                      <span class="sub-meta tabular-nums">Doc. {{ s.documento }}</span>
+                    </div>
+                  </td>
+                  <td class="col-amount tabular-nums">
+                    <span class="badge badge-warning">{{ s.totalItemsPendientes }}</span>
+                  </td>
+                  <td class="col-amount tabular-nums font-semibold">
+                    S/ {{ s.montoTotalPendiente | number: '1.2-2' }}
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>

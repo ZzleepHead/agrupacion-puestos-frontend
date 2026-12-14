@@ -1,0 +1,78 @@
+<div class="login-page">
+  <div class="login-card">
+    <section class="login-brand-panel" aria-label="Información del sistema">
+      <div class="brand-mark-box" aria-hidden="true">
+        <span class="brand-glyph">AP</span>
+      </div>
+
+      <div class="brand-hero">
+        <h1>
+          Hola,<br />
+          Agrupación
+        </h1>
+        <p>
+          Gestión de puestos, deudas y cobranza diaria con control de roles y trazabilidad.
+        </p>
+      </div>
+
+      <div class="brand-footer">
+        Sistema de Gestión y Cobranza · Acceso interno
+      </div>
+    </section>
+
+    <section class="login-form-panel" aria-label="Formulario de inicio de sesión">
+      <div class="top-brand">Agrupación</div>
+
+      <div class="form-header">
+        <h2>¡Bienvenido de nuevo!</h2>
+        <p>Ingresa tu usuario y contraseña para continuar</p>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="onSubmit()" class="login-form" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="username">Usuario</label>
+          <input
+            id="username"
+            type="text"
+            class="form-control"
+            formControlName="username"
+            placeholder="Ej. admin o cajero"
+            autocomplete="username"
+          />
+          @if (form.controls.username.touched && form.controls.username.invalid) {
+            <span class="field-error">Ingresa tu nombre de usuario.</span>
+          }
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="password">Contraseña</label>
+          <input
+            id="password"
+            type="password"
+            class="form-control"
+            formControlName="password"
+            placeholder="Ingresa tu contraseña"
+            autocomplete="current-password"
+          />
+          @if (form.controls.password.touched && form.controls.password.invalid) {
+            <span class="field-error">Ingresa tu contraseña.</span>
+          }
+        </div>
+
+        @if (errorMsg()) {
+          <div class="alert-error" role="alert">
+            {{ errorMsg() }}
+          </div>
+        }
+
+        <button
+          type="submit"
+          class="btn btn-primary submit-btn"
+          [disabled]="loading()"
+        >
+          {{ loading() ? 'Ingresando...' : 'Ingresar ahora' }}
+        </button>
+      </form>
+    </section>
+  </div>
+</div>

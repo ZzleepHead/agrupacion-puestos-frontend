@@ -1,0 +1,256 @@
+<div class="module-page">
+
+  <div class="module-header">
+    <div>
+      <h1 class="module-title">Motivos de Cobro</h1>
+      <p class="module-subtitle">
+        Catálogo de conceptos de facturación, montos sugeridos y disponibilidad
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" class="btn btn-secondary" (click)="cargarMotivos()" [disabled]="loading()">
+        Actualizar
+      </button>
+      <button type="button" class="btn btn-primary" (click)="abrirNuevo()">
+        + Nuevo motivo
+      </button>
+    </div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="card stat-card">
+      <span class="stat-label">Total de motivos</span>
+      <span class="stat-value tabular-nums">{{ totalCount() }}</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-label">Activos</span>
+      <span class="stat-value tabular-nums stat-active">{{ activosCount() }}</span>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-label">Inactivos</span>
+      <span class="stat-value tabular-nums stat-muted">{{ inactivosCount() }}</span>
+    </div>
+  </div>
+
+  @if (feedbackMsg()) {
+    <div class="alert alert-success" role="status">
+      {{ feedbackMsg() }}
+    </div>
+  }
+
+  @if (errorMsg()) {
+    <div class="alert alert-error" role="alert">
+      {{ errorMsg() }}
+    </div>
+  }
+
+  <div class="card toolbar-card">
+    <div class="search-box">
+      <input
+        type="search"
+        class="form-control"
+        placeholder="Buscar por concepto, descripción o monto..."
+        [value]="busqueda()"
+        (input)="onBusquedaInput($event)"
+      />
+    </div>
+
+    <div class="filter-pills" role="group" aria-label="Filtrar por estado">
+      <button
+        type="button"
+        class="pill-btn"
+        [class.active]="filtroEstado() === 'TODOS'"
+        (click)="setFiltroEstado('TODOS')"
+      >
+        Todos
+      </button>
+      <button
+        type="button"
+        class="pill-btn"
+        [class.active]="filtroEstado() === 'ACTIVO'"
+        (click)="setFiltroEstado('ACTIVO')"
+      >
+        Activos
+      </button>
+      <button
+        type="button"
+        class="pill-btn"
+        [class.active]="filtroEstado() === 'INACTIVO'"
+        (click)="setFiltroEstado('INACTIVO')"
+      >
+        Inactivos
+      </button>
+    </div>
+  </div>
+
+  <div class="table-wrapper">
+    <table class="data-table">
+      <thead>
+      <tr>
+        <th>Concepto</th>
+        <th>Descripción</th>
+        <th class="col-amount">Monto sugerido</th>
+        <th>Estado</th>
+        <th class="col-actions">Acciones</th>
+      </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          <tr>
+            <td colspan="5" class="empty-cell">Cargando motivos de cobro...</td>
+          </tr>
+        } @else if (motivosFiltrados().length === 0) {
+          <tr>
+            <td colspan="5" class="empty-cell">
+              No se encontraron motivos de cobro con los filtros actuales.
+            </td>
+          </tr>
+        } @else {
+          @for (motivo of motivosFiltrados(); track motivo.id) {
+            <tr>
+              <td class="font-semibold">{{ motivo.nombre }}</td>
+              <td class="text-muted">{{ motivo.descripcion || '—' }}</td>
+              <td class="col-amount tabular-nums font-semibold">
+                S/ {{ motivo.montoSugerido | number: '1.2-2' }}
+              </td>
+              <td>
+                <span
+                  class="badge"
+                  [class.badge-success]="motivo.estado === 'ACTIVO'"
+                  [class.badge-neutral]="motivo.estado === 'INACTIVO'"
+                >
+                  {{ motivo.estado === 'ACTIVO' ? 'Activo' : 'Inactivo' }}
+                </span>
+              </td>
+              <td class="col-actions">
+                <div class="row-actions">
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-xs"
+                    (click)="abrirEditar(motivo)"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-xs btn-estado"
+                    [disabled]="togglingId() === motivo.id"
+                    (click)="alternarEstado(motivo)"
+                  >
+                    @if (togglingId() === motivo.id) {
+                      Guardando...
+                    } @else {
+                      {{ motivo.estado === 'ACTIVO' ? 'Desactivar' : 'Activar' }}
+                    }
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+@if (modalAbierto()) {
+  <div class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2>{{ motivoEditando() ? 'Editar motivo de cobro' : 'Nuevo motivo de cobro' }}</h2>
+          <p>
+            {{
+              motivoEditando()
+                ? 'Actualiza el concepto, descripción o monto sugerido'
+                : 'Define un concepto cobrable para la generación de deudas'
+            }}
+          </p>
+        </div>
+        <button type="button" class="close-btn" aria-label="Cerrar" (click)="cerrarModal()">
+          ✕
+        </button>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="guardarMotivo()" class="modal-form" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="nombre">Nombre del motivo</label>
+          <input
+            id="nombre"
+            type="text"
+            class="form-control"
+            formControlName="nombre"
+            placeholder="Ej. Limpieza, Seguridad, Mantenimiento"
+          />
+          @if (form.controls.nombre.touched && form.controls.nombre.invalid) {
+            <span class="field-error">Ingresa el nombre del motivo (máx. 100 caracteres).</span>
+          }
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="montoSugerido">Monto sugerido (S/)</label>
+            <input
+              id="montoSugerido"
+              type="number"
+              step="0.01"
+              min="0.01"
+              class="form-control tabular-nums"
+              formControlName="montoSugerido"
+              placeholder="Ej. 30.00"
+            />
+            @if (form.controls.montoSugerido.touched && form.controls.montoSugerido.invalid) {
+              <span class="field-error">Ingresa un monto mayor a 0.00.</span>
+            }
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="estado">Estado</label>
+            <select id="estado" class="form-control" formControlName="estado">
+              <option value="ACTIVO">Activo</option>
+              <option value="INACTIVO">Inactivo</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="descripcion">Descripción (opcional)</label>
+          <textarea
+            id="descripcion"
+            rows="3"
+            class="form-control form-textarea"
+            formControlName="descripcion"
+            placeholder="Detalle breve del servicio o concepto..."
+          ></textarea>
+        </div>
+
+        @if (modalError()) {
+          <div class="alert alert-error" role="alert">
+            {{ modalError() }}
+          </div>
+        }
+
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="saving()"
+            (click)="cerrarModal()"
+          >
+            Cancelar
+          </button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">
+            {{
+              saving()
+                ? 'Guardando...'
+                : motivoEditando()
+                  ? 'Guardar cambios'
+                  : 'Registrar motivo'
+            }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
